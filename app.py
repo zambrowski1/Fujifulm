@@ -459,7 +459,7 @@ class FujifilmStudio:
         self.configure_style()
         self.build_ui()
         self.setup_hotkeys()
-        self.load_settings()
+        self.setup_settings_autosave()
 
     def configure_style(self):
         self.root.configure(bg=self.colors["bg"])
@@ -690,6 +690,38 @@ class FujifilmStudio:
             if hasattr(self, 'wardrobe_prompt_text'):
                 self.wardrobe_prompt_text.delete("1.0", "end")
                 self.wardrobe_prompt_text.insert("1.0", prompt)
+
+    def setup_settings_autosave(self):
+        for var in (self.api_key, self.base_url, self.fal_api_key):
+            var.trace_add("write", self._on_settings_changed)
+
+    def _on_settings_changed(self, *args):
+        self.save_settings()
+
+    def load_settings(self):
+        if not self.settings_file.exists():
+            return
+        try:
+            with open(self.settings_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception:
+            return
+
+        self.api_key.set(data.get("api_key", self.api_key.get()))
+        self.base_url.set(data.get("base_url", self.base_url.get()))
+        self.fal_api_key.set(data.get("fal_api_key", self.fal_api_key.get()))
+
+    def save_settings(self):
+        data = {
+            "api_key": self.api_key.get(),
+            "base_url": self.base_url.get(),
+            "fal_api_key": self.fal_api_key.get(),
+        }
+        try:
+            with open(self.settings_file, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=4)
+        except Exception:
+            pass
 
     # --- ВСПОМОГАТЕЛЬНЫЕ И БЕЗОПАСНЫЕ ФУНКЦИИ ---
     def get_api_key(self): return self.api_key.get().strip()
