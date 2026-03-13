@@ -55,6 +55,51 @@ SUPPORTED_IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".
 SUPPORTED_OFFICE_SUFFIXES = {".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp"}
 SUPPORTED_INPUT_SUFFIXES = SUPPORTED_IMAGE_SUFFIXES | {".pdf"} | SUPPORTED_OFFICE_SUFFIXES
 
+# --- ЛОКАЛИЗАЦИЯ (RU) ---
+I18N = {
+    "api_key_empty": "API key пустой",
+    "fal_key_empty": "Fal.ai key пустой",
+    "fal_no_request_id": "Fal не вернул request_id: {data}",
+    "fal_timeout": "Fal не вернул результат апскейла вовремя.",
+    "ocr_prompt": "Распознай весь текст максимально точно. Сохрани исходный язык и структуру.",
+    "font_prompt": "Проанализируй шрифт. Дай 5 вариантов с названиями и категорией.",
+    "api_no_image_url": "API ответил успешно, но не вернул ссылку на изображение.",
+    "status_ready": "Готово к работе.",
+    "status_dnd_off": "ВНИМАНИЕ: Drag & Drop отключен",
+    "status_field_copied": "Поле скопировано.",
+    "status_field_pasted": "Поле вставлено.",
+    "save_preset_title": "Сохранить пресет",
+    "save_preset_prompt": "Введите название для нового пресета:",
+    "error_title": "Ошибка",
+    "warn_file_required": "Нужен файл",
+    "all_files": "Все файлы",
+    "font_wait": "Ожидайте...",
+    "font_nothing": "Ничего не найдено.",
+    "select_image": "Выберите изображение.",
+    "select_file": "Выберите файл.",
+    "no_key_title": "Нет ключа",
+    "no_key_msg": "Введите Fal.ai Key в настройках.",
+    "upscale_start": "Апскейл: отправка в Fal.ai...",
+    "upscale_done": "Апскейл завершен: {name}",
+    "upscale_error": "Ошибка апскейла.",
+    "docx_not_created_yet": "DOCX ещё не создан.",
+    "docx_not_created": "DOCX не создан.",
+    "status_done": "Завершено.",
+    "status_processing": "В процессе",
+    "status_queue": "В очереди",
+    "status_queue_count": "В очереди: {count}",
+    "converter_title": "Конвертер",
+    "fonts_title": "Поиск шрифта",
+    "upscale_title": "Апскейл",
+    "settings_title": "⚙ Настройки",
+    "ocr_tab_title": "Распознавание",
+    "preset_saved": "Пресет успешно сохранен!",
+}
+
+def tr(key: str, **kwargs) -> str:
+    text = I18N.get(key, key)
+    return text.format(**kwargs) if kwargs else text
+
 class ApiResultError(Exception):
     pass
 
@@ -110,7 +155,7 @@ def _ensure_rgb(img: Image.Image, background=(255, 255, 255)) -> Image.Image:
     return img.convert("RGB")
 
 def _headers(api_key: str) -> dict:
-    if not api_key or not api_key.strip(): raise ValueError("API key пустой")
+    if not api_key or not api_key.strip(): raise ValueError(tr("api_key_empty"))
     return {"Authorization": f"Bearer {api_key.strip()}"}
 
 def encode_image_b64(file_path: str) -> str:
@@ -199,7 +244,7 @@ def estimate_clarity_cost(file_path: str) -> float:
     return get_image_megapixels(file_path) * CLARITY_PRICE_PER_MEGAPIXEL
 
 def _fal_headers_queue(fal_key: str) -> dict:
-    if not fal_key or not fal_key.strip(): raise ValueError("Fal.ai key пустой")
+    if not fal_key or not fal_key.strip(): raise ValueError(tr("fal_key_empty"))
     return {"Authorization": f"Key {fal_key.strip()}", "Content-Type": "application/json", "Accept": "application/json"}
 
 def fal_submit_and_wait(model_id: str, payload: dict, fal_key: str, status_callback=None, timeout: int = 300, poll_interval: float = 2.0) -> dict:
@@ -211,7 +256,7 @@ def fal_submit_and_wait(model_id: str, payload: dict, fal_key: str, status_callb
 
     submit_data = submit_res.json()
     request_id = submit_data.get("request_id")
-    if not request_id: raise Exception(f"Fal не вернул request_id: {submit_data}")
+    if not request_id: raise Exception(tr("fal_no_request_id", data=submit_data))
 
     status_url = submit_data.get("status_url") or f"{FAL_QUEUE_BASE}/{model_id}/requests/{request_id}/status"
     result_url = submit_data.get("response_url") or f"{FAL_QUEUE_BASE}/{model_id}/requests/{request_id}"
@@ -237,10 +282,10 @@ def fal_submit_and_wait(model_id: str, payload: dict, fal_key: str, status_callb
 
         if "image" in status_data or "images" in status_data: return status_data
         time.sleep(poll_interval)
-    raise TimeoutError("Fal не вернул результат апскейла вовремя.")
+    raise TimeoutError(tr("fal_timeout"))
 
 def ocr_file(file_path: str, api_key: str, base_url: str, model: str, save_docx: bool) -> Tuple[str, Optional[str]]:
-    content = [{"type": "text", "text": "Распознай весь текст максимально точно. Сохрани исходный язык и структуру."}]
+    content = [{"type": "text", "text": tr("ocr_prompt")}]
     suffix = Path(file_path).suffix.lower()
     if suffix in SUPPORTED_OFFICE_SUFFIXES or suffix == ".pdf":
         for img_p in convert_any_to_jpeg(file_path): content.append(_image_content_for_model(img_p))
@@ -259,7 +304,7 @@ def ocr_file(file_path: str, api_key: str, base_url: str, model: str, save_docx:
     return text, docx_path
 
 def detect_font_candidates(file_path: str, api_key: str, base_url: str, model: str) -> str:
-    payload = {"model": model, "messages": [{"role": "user", "content": [{"type": "text", "text": "Проанализируй шрифт. Дай 5 вариантов с названиями и категорией."}, _image_content_for_model(file_path)]}], "temperature": 0.2}
+    payload = {"model": model, "messages": [{"role": "user", "content": [{"type": "text", "text": tr("font_prompt")}, _image_content_for_model(file_path)]}], "temperature": 0.2}
     res = _post_json(base_url, "/chat/completions", api_key, payload)
     return (((res.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
 
@@ -272,7 +317,7 @@ def retouch_image_fal(file_path: str, prompt: str, fal_key: str) -> str:
     res = requests.post(FAL_AI_URL, json=payload, headers=headers, timeout=120)
     if res.status_code != 200: raise Exception(f"API Error {res.status_code}: {res.text}")
     image_url = res.json().get("images", [{}])[0].get("url") or res.json().get("url")
-    if not image_url: raise Exception("API ответил успешно, но не вернул ссылку на изображение.")
+    if not image_url: raise Exception(tr("api_no_image_url"))
     out_path = str(src.parent / f"retouched_{src.stem}.jpg")
     with open(out_path, "wb") as f: f.write(requests.get(image_url).content)
     return out_path
@@ -287,7 +332,7 @@ def composite_uniform_fal(person_path: str, uniform_path: str, prompt: str, fal_
     res = requests.post(FAL_AI_URL, json=payload, headers=headers, timeout=120)
     if res.status_code != 200: raise Exception(f"API Error {res.status_code}: {res.text}")
     image_url = res.json().get("images", [{}])[0].get("url") or res.json().get("url")
-    if not image_url: raise Exception("API ответил успешно, но не вернул ссылку на изображение.")
+    if not image_url: raise Exception(tr("api_no_image_url"))
     out_path = str(p_src.parent / f"uniformed_{p_src.stem}.jpg")
     with open(out_path, "wb") as f: f.write(requests.get(image_url).content)
     return out_path
@@ -316,7 +361,7 @@ class FujifilmStudio:
         self.api_key = tk.StringVar(value=os.getenv("FUJIFILM_API_KEY", ""))
         self.base_url = tk.StringVar(value=DEFAULT_BASE_URL)
         self.fal_api_key = tk.StringVar(value=os.getenv("FAL_API_KEY", DEFAULT_FAL_KEY))
-        self.status_var = tk.StringVar(value="Готово к работе." if DND_AVAILABLE else "ВНИМАНИЕ: Drag & Drop отключен")
+        self.status_var = tk.StringVar(value=tr("status_ready") if DND_AVAILABLE else tr("status_dnd_off"))
         self.progress_var = tk.DoubleVar(value=0.0)
         self.is_dark_mode = tk.BooleanVar(value=False)
 
@@ -571,7 +616,7 @@ class FujifilmStudio:
         field = next((f for f in self.editor_fields if f["id"] == self.editor_selected_id), None)
         if field:
             self.clipboard_field = field.copy()
-            self.set_status("Поле скопировано.")
+            self.set_status(tr("status_field_copied"))
 
     def hotkey_paste(self, event):
         if self.is_typing() or not self.is_editor_active() or not self.clipboard_field: return
@@ -589,7 +634,7 @@ class FujifilmStudio:
         self.editor_selected_id = new_f["id"]
         self.update_editor_tree()
         self.editor_select_item(new_f["id"])
-        self.set_status("Поле вставлено.")
+        self.set_status(tr("status_field_pasted"))
 
     def hotkey_delete(self, event):
         if self.is_typing() or not self.is_editor_active(): return
@@ -617,20 +662,20 @@ class FujifilmStudio:
     def save_forms_db(self):
         try:
             with open(self.forms_db_file, "w", encoding="utf-8") as f: json.dump(self.forms_db, f, ensure_ascii=False, indent=4)
-        except Exception as e: messagebox.showerror("Ошибка", f"Не удалось сохранить базу шаблонов: {e}")
+        except Exception as e: messagebox.showerror(tr("error_title"), f"Не удалось сохранить базу шаблонов: {e}")
 
     def save_preset_dialog(self, text_widget):
         prompt = text_widget.get("1.0", "end").strip()
         if not prompt: return
-        name = simpledialog.askstring("Сохранить пресет", "Введите название для нового пресета:")
+        name = simpledialog.askstring(tr("save_preset_title"), tr("save_preset_prompt"))
         if name and name.strip():
             self.presets[name.strip()] = prompt
             try:
                 with open(self.presets_file, "w", encoding="utf-8") as f: json.dump(self.presets, f, ensure_ascii=False, indent=4)
                 self.sync_preset_ui()
                 self.current_preset_var.set(name.strip())
-                self.set_status("Пресет успешно сохранен!")
-            except Exception as e: messagebox.showerror("Ошибка", str(e))
+                self.set_status(tr("preset_saved"))
+            except Exception as e: messagebox.showerror(tr("error_title"), str(e))
 
     def sync_preset_ui(self, event=None):
         keys = list(self.presets.keys())
@@ -652,13 +697,13 @@ class FujifilmStudio:
     def set_status(self, text): self.root.after(0, lambda: self.status_var.set(text))
     def require_path(self, path_var, message):
         if not path_var.get():
-            messagebox.showwarning("Нужен файл", message)
+            messagebox.showwarning(tr("warn_file_required"), message)
             return False
         return True
     def safe_ui(self, callback, *args, **kwargs): self.root.after(0, lambda: callback(*args, **kwargs))
     
     def choose_single_file(self, target_var, preview_label=None, filetypes=None):
-        path = filedialog.askopenfilename(filetypes=filetypes or [("Все файлы", "*.*")])
+        path = filedialog.askopenfilename(filetypes=filetypes or [(tr("all_files"), "*.*")])
         if path:
             target_var.set(path)
         return path
@@ -875,7 +920,7 @@ class FujifilmStudio:
         try:
             os.startfile(str(temp_file), "print")
             self.set_status("Отправлено на печать.")
-        except Exception as e: messagebox.showerror("Ошибка", str(e))
+        except Exception as e: messagebox.showerror(tr("error_title"), str(e))
 
 
     # ------------------------- БЛАНКИ: ВИЗУАЛЬНЫЙ РЕДАКТОР ШАБЛОНОВ -------------------------
@@ -1474,7 +1519,7 @@ class FujifilmStudio:
         if not self.require_path(self.wardrobe_person_path, "Загрузите фото человека."): return
         if not self.require_path(self.wardrobe_selected_uniform_path, "Выберите форму из банка."): return
         if not self.get_fal_key():
-            messagebox.showwarning("Нет ключа", "Введите Fal.ai Key в настройках.")
+            messagebox.showwarning(tr("no_key_title"), tr("no_key_msg"))
             return
         prompt = self.wardrobe_prompt_text.get("1.0", "end").strip()
         self.start_background(self._wardrobe_worker, self.wardrobe_person_path.get(), self.wardrobe_selected_uniform_path.get(), prompt)
@@ -1551,7 +1596,7 @@ class FujifilmStudio:
     def run_retouch(self):
         if not self.require_path(self.retouch_file_path, "Выберите фото для ретуши."): return
         if not self.get_fal_key():
-            messagebox.showwarning("Нет ключа", "Введите Fal.ai Key в настройках.")
+            messagebox.showwarning(tr("no_key_title"), tr("no_key_msg"))
             return
         prompt = self.retouch_prompt_text.get("1.0", "end").strip()
         self.start_background(self._retouch_worker, self.retouch_file_path.get(), prompt)
@@ -1571,7 +1616,7 @@ class FujifilmStudio:
         tab = ttk.Frame(self.notebook, padding=12)
         tab.columnconfigure(1, weight=1)
         tab.rowconfigure(0, weight=1)
-        self.notebook.add(tab, text="Конвертер")
+        self.notebook.add(tab, text=tr("converter_title"))
 
         left_card, left = self.make_card(tab, "Пакетная конвертация", "Перетащи файлы или папку.")
         left_card.grid(row=0, column=0, sticky="nsw", padx=(0, 12))
@@ -1626,8 +1671,8 @@ class FujifilmStudio:
         for p in expand_paths_for_converter(list(paths)):
             if p not in self.converter_files:
                 self.converter_files.append(p)
-                self.conv_tree.insert("", "end", iid=p, values=(p, "В очереди"))
-        self.set_status(f"В очереди: {len(self.converter_files)}")
+                self.conv_tree.insert("", "end", iid=p, values=(p, tr("status_queue")))
+        self.set_status(tr("status_queue_count", count=len(self.converter_files)))
 
     def on_drop_converter(self, event):
         self.add_converter_paths(normalize_dropped_paths(event.data))
@@ -1651,13 +1696,13 @@ class FujifilmStudio:
         self.set_status("Идёт конвертация...")
         out_dir = self.converter_out_dir.get().strip() or None
         for path in list(self.converter_files):
-            self.safe_ui(self.conv_tree.item, path, values=(path, "В процессе"))
+            self.safe_ui(self.conv_tree.item, path, values=(path, tr("status_processing")))
             try:
                 convert_any_to_jpeg(path, out_dir)
                 self.safe_ui(self._remove_from_conv, path)
             except Exception as exc:
                 self.safe_ui(self.conv_tree.item, path, values=(path, f"Ошибка: {str(exc)[:32]}"))
-        self.set_status("Завершено.")
+        self.set_status(tr("status_done"))
 
     def _remove_from_conv(self, path):
         if path in self.converter_files: self.converter_files.remove(path)
@@ -1669,7 +1714,7 @@ class FujifilmStudio:
         tab.columnconfigure(0, weight=0)
         tab.columnconfigure(1, weight=1)
         tab.rowconfigure(0, weight=1)
-        self.notebook.add(tab, text="Поиск шрифта")
+        self.notebook.add(tab, text=tr("fonts_title"))
 
         left_card, left = self.make_card(tab, "Анализ шрифта", "Поиск шрифтов через LLM.")
         left_card.grid(row=0, column=0, sticky="nsw", padx=(0, 12))
@@ -1701,15 +1746,15 @@ class FujifilmStudio:
             self.show_preview(paths[0], self.font_source_preview)
 
     def run_font_detection(self):
-        if not self.require_path(self.font_file_path, "Выберите изображение."): return
+        if not self.require_path(self.font_file_path, tr("select_image")): return
         self.font_text_result.delete("1.0", "end")
-        self.font_text_result.insert("1.0", "Ожидайте...")
+        self.font_text_result.insert("1.0", tr("font_wait"))
         self.start_background(self._font_worker, self.font_file_path.get())
 
     def _font_worker(self, path):
         try:
             result = detect_font_candidates(path, api_key=self.get_api_key(), base_url=self.base_url.get().strip(), model=FONT_MODEL)
-            self.safe_ui(lambda res: (self.font_text_result.delete("1.0", "end"), self.font_text_result.insert("1.0", res)), result or "Ничего не найдено.")
+            self.safe_ui(lambda res: (self.font_text_result.delete("1.0", "end"), self.font_text_result.insert("1.0", res)), result or tr("font_nothing"))
         except Exception as exc:
             self.safe_ui(lambda err: (self.font_text_result.delete("1.0", "end"), self.font_text_result.insert("1.0", f"Ошибка:\n{err}")), str(exc))
 
@@ -1719,7 +1764,7 @@ class FujifilmStudio:
         tab.columnconfigure(0, weight=1)
         tab.columnconfigure(1, weight=2)
         tab.rowconfigure(0, weight=1)
-        self.notebook.add(tab, text="Апскейл")
+        self.notebook.add(tab, text=tr("upscale_title"))
 
         left_card, left = self.make_card(tab, "Увеличение", "Fal.ai: ESRGAN или Clarity")
         left_card.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
@@ -1781,15 +1826,15 @@ class FujifilmStudio:
             self.refresh_upscale_cost()
 
     def run_up(self):
-        if not self.require_path(self.upscale_file_path, "Выберите изображение."): return
+        if not self.require_path(self.upscale_file_path, tr("select_image")): return
         if not self.get_fal_key():
-            messagebox.showwarning("Нет ключа", "Введите Fal.ai Key в настройках.")
+            messagebox.showwarning(tr("no_key_title"), tr("no_key_msg"))
             return
         self.start_background(self._up_worker, self.upscale_file_path.get())
 
     def _up_worker(self, path):
         try:
-            self.set_status("Апскейл: отправка в Fal.ai...")
+            self.set_status(tr("upscale_start"))
             src = Path(path)
             out_dir = src.parent / "upscaled"
             out_dir.mkdir(exist_ok=True)
@@ -1817,11 +1862,11 @@ class FujifilmStudio:
             with open(out_path, "wb") as f: f.write(img_res.content)
 
             self.safe_ui(self.show_preview, str(out_path), self.upscale_result_preview)
-            self.set_status(f"Апскейл завершен: {out_path.name}")
+            self.set_status(tr("upscale_done", name=out_path.name))
 
         except Exception as exc:
             self.safe_ui(messagebox.showerror, "Fal Upscale Error", str(exc))
-            self.set_status("Ошибка апскейла.")
+            self.set_status(tr("upscale_error"))
 
     # ------------------------- OCR -------------------------
     def build_ocr_tab(self):
@@ -1829,7 +1874,7 @@ class FujifilmStudio:
         tab.columnconfigure(0, weight=0)
         tab.columnconfigure(1, weight=1)
         tab.rowconfigure(0, weight=1)
-        self.notebook.add(tab, text="OCR")
+        self.notebook.add(tab, text=tr("ocr_tab_title"))
 
         left_card, left = self.make_card(tab, "Распознавание", "Для фото и PDF.")
         left_card.grid(row=0, column=0, sticky="nsw", padx=(0, 12))
@@ -1843,7 +1888,7 @@ class FujifilmStudio:
         right.rowconfigure(1, weight=1)
         right.columnconfigure(0, weight=1)
 
-        self.ocr_meta_var = tk.StringVar(value="DOCX ещё не создан.")
+        self.ocr_meta_var = tk.StringVar(value=tr("docx_not_created_yet"))
         meta = tk.Frame(right, bg=self.colors["surface_alt"])
         meta.pack(fill="x", pady=(0, 12))
         tk.Label(meta, textvariable=self.ocr_meta_var, bg=self.colors["surface_alt"], font=("Segoe UI", 9), pady=10).pack()
@@ -1861,30 +1906,30 @@ class FujifilmStudio:
         if paths: self.ocr_file_path.set(paths[0])
 
     def run_ocr(self):
-        if not self.require_path(self.ocr_file_path, "Выберите файл."): return
+        if not self.require_path(self.ocr_file_path, tr("select_file")): return
         self.start_background(self._ocr_worker, self.ocr_file_path.get())
 
     def _ocr_worker(self, path):
         try:
             text, docx_path = ocr_file(path, api_key=self.get_api_key(), base_url=self.base_url.get().strip(), model=OCR_MODEL, save_docx=True)
             self.safe_ui(self._set_ocr_result, text, docx_path)
-        except Exception as exc: self.safe_ui(messagebox.showerror, "Ошибка", str(exc))
+        except Exception as exc: self.safe_ui(messagebox.showerror, tr("error_title"), str(exc))
 
     def _set_ocr_result(self, text, docx_path):
         self.ocr_text.delete("1.0", "end")
         self.ocr_text.insert("1.0", text or "")
-        self.ocr_meta_var.set(f"DOCX: {docx_path}" if docx_path else "DOCX не создан.")
+        self.ocr_meta_var.set(f"DOCX: {docx_path}" if docx_path else tr("docx_not_created"))
 
     def clear_ocr_result(self):
         self.ocr_text.delete("1.0", "end")
-        self.ocr_meta_var.set("DOCX ещё не создан.")
+        self.ocr_meta_var.set(tr("docx_not_created_yet"))
 
     # ------------------------- НАСТРОЙКИ -------------------------
     def build_settings_tab(self):
         tab = ttk.Frame(self.notebook, padding=12)
         tab.columnconfigure(0, weight=1)
         tab.rowconfigure(0, weight=1)
-        self.notebook.add(tab, text="⚙ Настройки")
+        self.notebook.add(tab, text=tr("settings_title"))
 
         card, inner = self.make_card(tab, "Технические настройки", "Ключи API и эндпоинты для работы нейросетей.")
         card.grid(row=0, column=0, sticky="nsw")
