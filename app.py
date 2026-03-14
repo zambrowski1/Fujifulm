@@ -399,6 +399,9 @@ def _next_sequential_photo_name(target_dir: Path, extension: str = ".jpg") -> st
             max_idx = max(max_idx, int(existing.stem))
     return f"{max_idx + 1}{extension.lower()}"
 
+def _is_inside_smart_crop_output(path: Path) -> bool:
+    return any(part.startswith("SmartCrop_") for part in path.parts)
+
 def _ensure_rgb(img: Image.Image, background=(255, 255, 255)) -> Image.Image:
     img = ImageOps.exif_transpose(img)
     if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
@@ -2211,6 +2214,8 @@ class FujifilmStudio:
 
     def add_smart_crop_paths(self, paths):
         for p in expand_paths_for_converter(list(paths)):
+            if _is_inside_smart_crop_output(Path(p)):
+                continue
             if p not in self.smart_crop_files:
                 self.smart_crop_files.append(p)
                 self.smart_crop_tree.insert("", "end", iid=p, values=(p, STRINGS["msg_wait"]))
@@ -2253,6 +2258,15 @@ class FujifilmStudio:
         for path in list(self.smart_crop_files):
             if cancel_event.is_set():
                 raise InterruptedError(STRINGS["msg_cancelled"])
+
+            if _is_inside_smart_crop_output(Path(path)):
+                self.safe_ui(self.smart_crop_tree.item, path, values=(path, "Пропущено (уже в SmartCrop)"))
+                done += 1
+                progress = round(done / total * 100, 2)
+                self.safe_ui(self.progress_var.set, progress)
+                if path in self.smart_crop_files:
+                    self.smart_crop_files.remove(path)
+                continue
 
             self.safe_ui(self.smart_crop_tree.item, path, values=(path, STRINGS["msg_process"]))
             try:
@@ -4907,6 +4921,8 @@ if __name__ == "__main__":
 
     def add_smart_crop_paths(self, paths):
         for p in expand_paths_for_converter(list(paths)):
+            if _is_inside_smart_crop_output(Path(p)):
+                continue
             if p not in self.smart_crop_files:
                 self.smart_crop_files.append(p)
                 self.smart_crop_tree.insert("", "end", iid=p, values=(p, STRINGS["msg_wait"]))
@@ -4949,6 +4965,15 @@ if __name__ == "__main__":
         for path in list(self.smart_crop_files):
             if cancel_event.is_set():
                 raise InterruptedError(STRINGS["msg_cancelled"])
+
+            if _is_inside_smart_crop_output(Path(path)):
+                self.safe_ui(self.smart_crop_tree.item, path, values=(path, "Пропущено (уже в SmartCrop)"))
+                done += 1
+                progress = round(done / total * 100, 2)
+                self.safe_ui(self.progress_var.set, progress)
+                if path in self.smart_crop_files:
+                    self.smart_crop_files.remove(path)
+                continue
 
             self.safe_ui(self.smart_crop_tree.item, path, values=(path, STRINGS["msg_process"]))
             try:
