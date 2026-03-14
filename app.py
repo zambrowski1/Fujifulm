@@ -33,10 +33,61 @@ except Exception:
     TkinterDnD = tk.Tk
     DND_FILES = None
 
-import requests
+try:
+    import requests
+except ImportError:
+    import urllib.error
+    import urllib.request
+
+    class _RequestsCompatResponse:
+        def __init__(self, response):
+            self._response = response
+            self.status_code = response.getcode()
+            self.content = response.read()
+            self.text = self.content.decode("utf-8", errors="replace")
+
+        def json(self):
+            return json.loads(self.text)
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError(f"HTTP error {self.status_code}: {self.text}")
+
+    class _RequestsCompat:
+        @staticmethod
+        def get(url, headers=None, timeout=None):
+            req = urllib.request.Request(url, headers=headers or {}, method="GET")
+            try:
+                return _RequestsCompatResponse(urllib.request.urlopen(req, timeout=timeout))
+            except urllib.error.HTTPError as exc:
+                return _RequestsCompatResponse(exc)
+
+        @staticmethod
+        def post(url, json=None, headers=None, timeout=None):
+            body = None
+            final_headers = dict(headers or {})
+            if json is not None:
+                body = __import__("json").dumps(json).encode("utf-8")
+                final_headers.setdefault("Content-Type", "application/json")
+            req = urllib.request.Request(url, data=body, headers=final_headers, method="POST")
+            try:
+                return _RequestsCompatResponse(urllib.request.urlopen(req, timeout=timeout))
+            except urllib.error.HTTPError as exc:
+                return _RequestsCompatResponse(exc)
+
+    requests = _RequestsCompat()
+
 from PIL import Image, ImageOps, ImageTk, ImageDraw, ImageFont
-from psd_tools import PSDImage
-from docx import Document
+
+try:
+    from psd_tools import PSDImage
+except ImportError:
+    PSDImage = None
+
+try:
+    from docx import Document
+except ImportError:
+    Document = None
 
 # Cloudinary
 try:
@@ -386,6 +437,8 @@ def convert_any_to_jpeg(file_path: str, output_dir: Optional[str] = None) -> Lis
     src = Path(file_path); suffix = src.suffix.lower(); out_dir = Path(output_dir) if output_dir else src.parent
     out_dir.mkdir(parents=True, exist_ok=True)
     if suffix == ".psd":
+        if PSDImage is None:
+            raise RuntimeError("Для конвертации PSD установите пакет psd-tools.")
         out = out_dir / f"{_safe_stem(src)}.jpg"; PSDImage.open(src).composite().convert("RGB").save(out, "JPEG", quality=95); return [str(out)]
     if suffix == ".pdf":
         try:
