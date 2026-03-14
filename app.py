@@ -817,6 +817,44 @@ class FujifilmStudio:
     def should_show_feature(self, feature_name: str, default=False) -> bool:
         return get_feature_flag(self.runtime_config, feature_name, default)
 
+    def sync_admin_feature_vars_from_runtime(self):
+        for key, var in (self.admin_feature_vars or {}).items():
+            var.set(get_feature_flag(self.runtime_config, key, False))
+
+    def sync_runtime_from_admin_feature_vars(self):
+        features = self.runtime_config.setdefault("features", {})
+        for key, var in (self.admin_feature_vars or {}).items():
+            features[key] = bool(var.get())
+
+    def pull_runtime_config_from_server(self):
+        url = self.remote_config_url.get().strip()
+        if not url:
+            raise RuntimeError("Не указан Config URL.")
+
+        res = requests.get(url, timeout=20)
+        if getattr(res, "status_code", 500) >= 400:
+            raise RuntimeError(f"Сервер вернул HTTP {res.status_code}: {getattr(res, 'text', '')}")
+
+        data = res.json()
+        if not isinstance(data, dict):
+            raise RuntimeError("Некорректный формат runtime-конфига: ожидается JSON-объект.")
+
+        self.runtime_config = deep_merge_dict(DEFAULT_RUNTIME_CONFIG, data)
+        save_local_runtime_config(self.runtime_config)
+        self.admin_status_var.set("Конфигурация загружена с сервера")
+
+    def push_runtime_config_to_server(self):
+        url = self.remote_config_url.get().strip()
+        if not url:
+            raise RuntimeError("Не указан Config URL.")
+
+        payload = copy.deepcopy(self.runtime_config)
+        res = requests.post(url, json=payload, timeout=20)
+        if getattr(res, "status_code", 500) >= 400:
+            raise RuntimeError(f"Сервер вернул HTTP {res.status_code}: {getattr(res, 'text', '')}")
+
+        self.admin_status_var.set("Конфигурация отправлена на сервер")
+
     def _init_cloudinary(self):
         if not CLOUDINARY_AVAILABLE:
             raise Exception("Библиотека cloudinary не установлена. Выполните pip install cloudinary")
