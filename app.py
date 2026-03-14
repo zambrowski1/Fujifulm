@@ -641,6 +641,7 @@ def batch_upscale_files(files: List[str], scale: float, model: str, fal_key: str
 
 REMOTE_CONFIG_URL = os.getenv("FUJIFILM_REMOTE_CONFIG_URL", "").strip()
 LOCAL_RUNTIME_CONFIG_FILE = Path("fujifilm_runtime_config.json")
+SESSION_FILE = Path("fujifilm_session.json")
 DEFAULT_RUNTIME_CONFIG = {"features": {"photo_documents": True, "retouch": True, "wardrobe": True, "converter": True, "font_detect": True, "upscale": True, "ocr": True, "smart_crop": True, "batch": True, "forms_editor": True, "forms_filler": True, "admin_tab": True}}
 
 def deep_merge_dict(base: dict, override: dict) -> dict:
