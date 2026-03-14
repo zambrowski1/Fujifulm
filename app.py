@@ -386,6 +386,19 @@ class ScrollableFrame(ttk.Frame):
 
 def _safe_stem(path: Path) -> str: return re.sub(r"[^a-zA-Z0-9а-яА-Я_-]+", "_", path.stem).strip("_") or "file"
 
+def _smart_crop_quantity_folder_name(file_stem: str) -> str:
+    match = re.fullmatch(r"([1-9])(?: \(\d+\))?", file_stem.strip())
+    return match.group(1) if match else "1"
+
+def _next_sequential_photo_name(target_dir: Path, extension: str = ".jpg") -> str:
+    max_idx = 0
+    for existing in target_dir.iterdir():
+        if not existing.is_file() or existing.suffix.lower() != extension.lower():
+            continue
+        if existing.stem.isdigit():
+            max_idx = max(max_idx, int(existing.stem))
+    return f"{max_idx + 1}{extension.lower()}"
+
 def _ensure_rgb(img: Image.Image, background=(255, 255, 255)) -> Image.Image:
     img = ImageOps.exif_transpose(img)
     if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
@@ -2246,7 +2259,8 @@ class FujifilmStudio:
                 temp_jpegs = convert_any_to_jpeg(path, str(CACHE_DIR / "smart_crop_tmp"))
                 src = Path(path)
                 out_dir = src.parent / f"SmartCrop_{preset_name.split()[0]}"
-                out_dir.mkdir(exist_ok=True)
+                quantity_dir = out_dir / _smart_crop_quantity_folder_name(src.stem)
+                quantity_dir.mkdir(parents=True, exist_ok=True)
 
                 for j_path in temp_jpegs:
                     upload_result = cloudinary.uploader.upload(
@@ -2262,13 +2276,8 @@ class FujifilmStudio:
 
                     img_data = requests.get(result_url, timeout=60).content
                     
-                    modifiers = []
-                    if use_gen_fill: modifiers.append("genfill")
-                    if use_improve: modifiers.append("improved")
-                    mod_str = ("_" + "_".join(modifiers)) if modifiers else ""
-                    
-                    final_name = Path(j_path).stem + f"{mod_str}_762dpi.jpg"
-                    final_path = out_dir / final_name
+                    final_name = _next_sequential_photo_name(quantity_dir, ".jpg")
+                    final_path = quantity_dir / final_name
                     
                     with Image.open(io.BytesIO(img_data)) as img:
                         img.save(final_path, "JPEG", quality=95, dpi=(TARGET_DPI, TARGET_DPI))
@@ -4946,7 +4955,8 @@ if __name__ == "__main__":
                 temp_jpegs = convert_any_to_jpeg(path, str(CACHE_DIR / "smart_crop_tmp"))
                 src = Path(path)
                 out_dir = src.parent / f"SmartCrop_{preset_name.split()[0]}"
-                out_dir.mkdir(exist_ok=True)
+                quantity_dir = out_dir / _smart_crop_quantity_folder_name(src.stem)
+                quantity_dir.mkdir(parents=True, exist_ok=True)
 
                 for j_path in temp_jpegs:
                     upload_result = cloudinary.uploader.upload(
@@ -4962,13 +4972,8 @@ if __name__ == "__main__":
 
                     img_data = requests.get(result_url, timeout=60).content
                     
-                    modifiers = []
-                    if use_gen_fill: modifiers.append("genfill")
-                    if use_improve: modifiers.append("improved")
-                    mod_str = ("_" + "_".join(modifiers)) if modifiers else ""
-                    
-                    final_name = Path(j_path).stem + f"{mod_str}_762dpi.jpg"
-                    final_path = out_dir / final_name
+                    final_name = _next_sequential_photo_name(quantity_dir, ".jpg")
+                    final_path = quantity_dir / final_name
                     
                     with Image.open(io.BytesIO(img_data)) as img:
                         img.save(final_path, "JPEG", quality=95, dpi=(TARGET_DPI, TARGET_DPI))
