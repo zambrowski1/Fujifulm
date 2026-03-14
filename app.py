@@ -390,6 +390,15 @@ def _smart_crop_quantity_folder_name(file_stem: str) -> str:
     match = re.fullmatch(r"([1-9])(?: \(\d+\))?", file_stem.strip())
     return match.group(1) if match else "1"
 
+def _next_sequential_photo_name(target_dir: Path, extension: str = ".jpg") -> str:
+    max_idx = 0
+    for existing in target_dir.iterdir():
+        if not existing.is_file() or existing.suffix.lower() != extension.lower():
+            continue
+        if existing.stem.isdigit():
+            max_idx = max(max_idx, int(existing.stem))
+    return f"{max_idx + 1}{extension.lower()}"
+
 def _ensure_rgb(img: Image.Image, background=(255, 255, 255)) -> Image.Image:
     img = ImageOps.exif_transpose(img)
     if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
@@ -2267,12 +2276,7 @@ class FujifilmStudio:
 
                     img_data = requests.get(result_url, timeout=60).content
                     
-                    modifiers = []
-                    if use_gen_fill: modifiers.append("genfill")
-                    if use_improve: modifiers.append("improved")
-                    mod_str = ("_" + "_".join(modifiers)) if modifiers else ""
-                    
-                    final_name = Path(j_path).stem + f"{mod_str}_762dpi.jpg"
+                    final_name = _next_sequential_photo_name(quantity_dir, ".jpg")
                     final_path = quantity_dir / final_name
                     
                     with Image.open(io.BytesIO(img_data)) as img:
@@ -4968,12 +4972,7 @@ if __name__ == "__main__":
 
                     img_data = requests.get(result_url, timeout=60).content
                     
-                    modifiers = []
-                    if use_gen_fill: modifiers.append("genfill")
-                    if use_improve: modifiers.append("improved")
-                    mod_str = ("_" + "_".join(modifiers)) if modifiers else ""
-                    
-                    final_name = Path(j_path).stem + f"{mod_str}_762dpi.jpg"
+                    final_name = _next_sequential_photo_name(quantity_dir, ".jpg")
                     final_path = quantity_dir / final_name
                     
                     with Image.open(io.BytesIO(img_data)) as img:
